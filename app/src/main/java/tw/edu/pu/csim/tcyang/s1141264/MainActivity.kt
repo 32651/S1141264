@@ -9,7 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,8 +62,14 @@ fun ExamScreen(modifier: Modifier = Modifier) {
         mutableStateOf("上下捲動，點選動物")
     }
 
+    // 儲存塗鴉線條
     val lines = remember {
         mutableStateListOf<Pair<Offset, Offset>>()
+    }
+
+    // 儲存塗鴉圓點
+    val points = remember {
+        mutableStateListOf<Offset>()
     }
 
     Row(
@@ -84,7 +92,6 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // 顯示選擇的動物
             Text(
                 text = animalText,
                 fontSize = 16.sp
@@ -145,7 +152,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 右邊按鈕及畫布
+        // 右邊版面
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -160,7 +167,9 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 // 辨識按鈕
                 Button(
                     onClick = {
-                        message = if (lines.isEmpty()) {
+                        message = if (
+                            lines.isEmpty() && points.isEmpty()
+                        ) {
                             "請先在畫布塗鴉"
                         } else {
                             "目前選擇：$animal"
@@ -174,6 +183,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 Button(
                     onClick = {
                         lines.clear()
+                        points.clear()
                         message = "請在畫布塗鴉，再按「辨識」"
                     }
                 ) {
@@ -188,31 +198,74 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 藍色邊框 Canvas 畫布
+            // 第四題：自由塗鴉 Canvas
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .border(2.dp, Color.Blue)
                     .pointerInput(Unit) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
 
-                            lines.add(
-                                Pair(
-                                    change.position - dragAmount,
-                                    change.position
-                                )
-                            )
+                        awaitEachGesture {
+
+                            // 取得手指按下的位置
+                            val down = awaitFirstDown()
+                            var lastPosition = down.position
+
+                            // 按一下可以畫出圓點
+                            points.add(lastPosition)
+                            down.consume()
+
+                            // 持續取得手指移動的位置
+                            do {
+                                val event = awaitPointerEvent()
+
+                                val change = event.changes
+                                    .firstOrNull {
+                                        it.id == down.id
+                                    } ?: break
+
+                                if (change.pressed) {
+
+                                    val currentPosition =
+                                        change.position
+
+                                    // 儲存每一段線條
+                                    lines.add(
+                                        Pair(
+                                            lastPosition,
+                                            currentPosition
+                                        )
+                                    )
+
+                                    lastPosition =
+                                        currentPosition
+
+                                    change.consume()
+                                }
+
+                            } while (change.pressed)
                         }
                     }
             ) {
+
+                // 繪製黑色線條
                 lines.forEach { line ->
                     drawLine(
                         color = Color.Black,
                         start = line.first,
                         end = line.second,
-                        strokeWidth = 5.dp.toPx()
+                        strokeWidth = 4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // 繪製黑色圓點
+                points.forEach { point ->
+                    drawCircle(
+                        color = Color.Black,
+                        radius = 2.dp.toPx(),
+                        center = point
                     )
                 }
             }
@@ -231,6 +284,7 @@ fun ExamScreenPreview() {
         ExamScreen()
     }
 }
+
 
 
 
