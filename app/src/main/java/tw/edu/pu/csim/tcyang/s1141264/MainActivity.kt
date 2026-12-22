@@ -21,11 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.digitalink.*
+
 import tw.edu.pu.csim.tcyang.s1141264.ui.theme.S1141264Theme
 
 class MainActivity : ComponentActivity() {
@@ -50,29 +56,82 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
 
-    // 右上方提示文字
     var message by remember {
         mutableStateOf("請在畫布塗鴉，再按「辨識」")
     }
 
-    // 目前選擇的動物
     var animal by remember {
         mutableStateOf("fish")
     }
 
-    // 左上方提示文字
     var animalText by remember {
         mutableStateOf("上下捲動，點選動物")
     }
 
-    // 儲存塗鴉線條
+    var modelReady by remember {
+        mutableStateOf(false)
+    }
+
+    var recognizing by remember {
+        mutableStateOf(false)
+    }
+
+    var requestId by remember {
+        mutableStateOf(0)
+    }
+
     val lines = remember {
         mutableStateListOf<Pair<Offset, Offset>>()
     }
 
-    // 儲存塗鴉圓點
     val points = remember {
         mutableStateListOf<Offset>()
+    }
+
+    // 儲存 AI 辨識需要的筆跡
+    val strokes = remember {
+        mutableStateListOf<Ink.Stroke>()
+    }
+
+    // 建立 AutoDraw 辨識模型
+    val modelIdentifier = remember {
+        DigitalInkRecognitionModelIdentifier
+            .fromLanguageTag("zxx-Zsym-x-autodraw")!!
+    }
+
+    val model = remember {
+        DigitalInkRecognitionModel
+            .builder(modelIdentifier)
+            .build()
+    }
+
+    val recognizer = remember {
+        DigitalInkRecognition.getClient(
+            DigitalInkRecognizerOptions
+                .builder(model)
+                .build()
+        )
+    }
+
+    // 下載辨識模型
+    LaunchedEffect(Unit) {
+        RemoteModelManager.getInstance()
+            .download(
+                model,
+                DownloadConditions.Builder().build()
+            )
+            .addOnSuccessListener {
+                modelReady = true
+            }
+            .addOnFailureListener {
+                message = "模型下載失敗，請檢查網路"
+            }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            recognizer.close()
+        }
     }
 
     Row(
@@ -81,7 +140,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
             .padding(8.dp)
     ) {
 
-        // 左邊動物選單
+        // 左側動物選單
         Column(
             modifier = Modifier
                 .width(180.dp)
@@ -102,7 +161,6 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 動物圖片上下捲動
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -120,6 +178,8 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                         .clickable {
                             animal = "fish"
                             animalText = "請畫出 幸福魚 (fish)"
+                            requestId++
+                            recognizing = false
                         }
                 )
 
@@ -134,6 +194,8 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                         .clickable {
                             animal = "sheep"
                             animalText = "請畫出 喜樂羊 (sheep)"
+                            requestId++
+                            recognizing = false
                         }
                 )
 
@@ -148,6 +210,8 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                         .clickable {
                             animal = "dove"
                             animalText = "請畫出 平安鴿 (dove)"
+                            requestId++
+                            recognizing = false
                         }
                 )
             }
@@ -155,7 +219,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 右邊按鈕及畫布
+        // 右側版面
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -167,15 +231,69 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
 
-                // 辨識按鈕
+                // 第五題：AI 辨識按鈕
                 Button(
+                    enabled = !recognizing,
                     onClick = {
-                        message = if (
-                            lines.isEmpty() && points.isEmpty()
-                        ) {
-                            "請先在畫布塗鴉"
+
+                        if (strokes.isEmpty()) {
+
+                            message = "請先塗鴉"
+
+                        } else if (!modelReady) {
+
+                            message = "辨識模型尚未下載完成"
+
                         } else {
-                            "目前選擇：$animal"
+
+                            message = "辨識中..."
+                            recognizing = true
+
+                            val currentRequest = ++requestId
+                            val targetAnimal = animal
+
+                            // 建立辨識資料
+                            val inkBuilder = Ink.builder()
+
+                            strokes.forEach { stroke ->
+                                inkBuilder.addStroke(stroke)
+                            }
+
+                            val ink = inkBuilder.build()
+
+                            // 執行 AI 辨識
+                            recognizer.recognize(ink)
+                                .addOnSuccessListener { result ->
+
+                                    if (currentRequest == requestId) {
+
+                                        recognizing = false
+
+                                        val answer = result.candidates
+                                            .firstOrNull()
+                                            ?.text
+                                            ?.trim()
+                                            ?.lowercase()
+
+                                        message = when {
+                                            answer == null ->
+                                                "無法辨識，請重新塗鴉"
+
+                                            answer == targetAnimal ->
+                                                "辨識結果：$answer，答對了！"
+
+                                            else ->
+                                                "辨識結果：$answer，答錯了！"
+                                        }
+                                    }
+                                }
+                                .addOnFailureListener {
+
+                                    if (currentRequest == requestId) {
+                                        recognizing = false
+                                        message = "辨識失敗，請再試一次"
+                                    }
+                                }
                         }
                     }
                 ) {
@@ -186,21 +304,24 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 Button(
                     onClick = {
 
-                        // 清空畫布
                         lines.clear()
                         points.clear()
+                        strokes.clear()
 
-                        // 重新顯示提示文字
+                        requestId++
+                        recognizing = false
+
                         message = "請在畫布塗鴉，再按「辨識」"
                     }
                 ) {
                     Text("清除", fontSize = 16.sp)
                 }
 
-                // 顯示右上方提示文字
+                // 顯示提示與辨識結果
                 Text(
                     text = message,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -212,22 +333,33 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     .fillMaxWidth()
                     .weight(1f)
                     .border(2.dp, Color.Blue)
+                    .clipToBounds()
                     .pointerInput(Unit) {
 
                         awaitEachGesture {
 
-                            // 取得手指按下的位置
                             val down = awaitFirstDown()
                             var lastPosition = down.position
 
-                            // 開始塗鴉時隱藏提示文字
+                            requestId++
+                            recognizing = false
                             message = ""
 
-                            // 記錄圓點
+                            // 建立一筆新的 AI 筆跡
+                            val strokeBuilder =
+                                Ink.Stroke.builder()
+
+                            strokeBuilder.addPoint(
+                                Ink.Point.create(
+                                    down.position.x,
+                                    down.position.y,
+                                    down.uptimeMillis
+                                )
+                            )
+
                             points.add(lastPosition)
                             down.consume()
 
-                            // 記錄手指移動的線條
                             do {
                                 val event = awaitPointerEvent()
 
@@ -248,6 +380,15 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                                         )
                                     )
 
+                                    // 記錄 AI 辨識座標
+                                    strokeBuilder.addPoint(
+                                        Ink.Point.create(
+                                            currentPosition.x,
+                                            currentPosition.y,
+                                            change.uptimeMillis
+                                        )
+                                    )
+
                                     lastPosition =
                                         currentPosition
 
@@ -255,6 +396,11 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                                 }
 
                             } while (change.pressed)
+
+                            // 完成一筆塗鴉
+                            strokes.add(
+                                strokeBuilder.build()
+                            )
                         }
                     }
             ) {
