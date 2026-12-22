@@ -50,14 +50,17 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
 
+    // 右上方提示文字
     var message by remember {
         mutableStateOf("請在畫布塗鴉，再按「辨識」")
     }
 
+    // 目前選擇的動物
     var animal by remember {
         mutableStateOf("fish")
     }
 
+    // 左上方提示文字
     var animalText by remember {
         mutableStateOf("上下捲動，點選動物")
     }
@@ -152,7 +155,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 右邊版面
+        // 右邊按鈕及畫布
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -182,14 +185,19 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                 // 清除按鈕
                 Button(
                     onClick = {
+
+                        // 清空畫布
                         lines.clear()
                         points.clear()
+
+                        // 重新顯示提示文字
                         message = "請在畫布塗鴉，再按「辨識」"
                     }
                 ) {
                     Text("清除", fontSize = 16.sp)
                 }
 
+                // 顯示右上方提示文字
                 Text(
                     text = message,
                     fontSize = 16.sp
@@ -198,7 +206,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 第四題：自由塗鴉 Canvas
+            // 自由塗鴉畫布
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -212,11 +220,14 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                             val down = awaitFirstDown()
                             var lastPosition = down.position
 
-                            // 按一下可以畫出圓點
+                            // 開始塗鴉時隱藏提示文字
+                            message = ""
+
+                            // 記錄圓點
                             points.add(lastPosition)
                             down.consume()
 
-                            // 持續取得手指移動的位置
+                            // 記錄手指移動的線條
                             do {
                                 val event = awaitPointerEvent()
 
@@ -230,7 +241,6 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                                     val currentPosition =
                                         change.position
 
-                                    // 儲存每一段線條
                                     lines.add(
                                         Pair(
                                             lastPosition,
@@ -249,7 +259,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     }
             ) {
 
-                // 繪製黑色線條
+                // 畫出黑色線條
                 lines.forEach { line ->
                     drawLine(
                         color = Color.Black,
@@ -260,7 +270,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     )
                 }
 
-                // 繪製黑色圓點
+                // 畫出黑色圓點
                 points.forEach { point ->
                     drawCircle(
                         color = Color.Black,
@@ -284,7 +294,3 @@ fun ExamScreenPreview() {
         ExamScreen()
     }
 }
-
-
-
-
