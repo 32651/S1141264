@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,7 +53,11 @@ fun ExamScreen(modifier: Modifier = Modifier) {
     }
 
     var animal by remember {
-        mutableStateOf("羊")
+        mutableStateOf("fish")
+    }
+
+    var animalText by remember {
+        mutableStateOf("上下捲動，點選動物")
     }
 
     val lines = remember {
@@ -64,7 +70,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
             .padding(8.dp)
     ) {
 
-        // 左邊版面
+        // 左邊動物選單
         Column(
             modifier = Modifier
                 .width(180.dp)
@@ -78,46 +84,60 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // 顯示選擇的動物
             Text(
-                text = "點選動物",
+                text = animalText,
                 fontSize = 16.sp
             )
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 動物圖片，不使用捲動功能
+            // 動物圖片上下捲動
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
 
-                // 魚的圖片
+                // 幸福魚
                 Image(
                     painter = painterResource(R.drawable.fish),
-                    contentDescription = "魚",
+                    contentDescription = "fish",
                     modifier = Modifier
-                        .weight(1f)
                         .size(150.dp)
                         .clickable {
-                            animal = "魚"
-                            message = "已選擇：魚"
+                            animal = "fish"
+                            animalText = "請畫出 幸福魚 (fish)"
                         }
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                // 羊的圖片
+                // 喜樂羊
                 Image(
                     painter = painterResource(R.drawable.sheep),
-                    contentDescription = "羊",
+                    contentDescription = "sheep",
                     modifier = Modifier
-                        .weight(1f)
                         .size(150.dp)
                         .clickable {
-                            animal = "羊"
-                            message = "已選擇：羊"
+                            animal = "sheep"
+                            animalText = "請畫出 喜樂羊 (sheep)"
+                        }
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // 平安鴿
+                Image(
+                    painter = painterResource(R.drawable.dove),
+                    contentDescription = "dove",
+                    modifier = Modifier
+                        .size(150.dp)
+                        .clickable {
+                            animal = "dove"
+                            animalText = "請畫出 平安鴿 (dove)"
                         }
                 )
             }
@@ -125,7 +145,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 右邊版面
+        // 右邊按鈕及畫布
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -160,7 +180,6 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     Text("清除", fontSize = 16.sp)
                 }
 
-                // 提示文字
                 Text(
                     text = message,
                     fontSize = 16.sp
@@ -169,7 +188,7 @@ fun ExamScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Canvas 畫布
+            // 藍色邊框 Canvas 畫布
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
